@@ -1,0 +1,32 @@
+{
+	admin off
+	persist_config off
+	http_port 8080
+	https_port 8443
+	auto_https disable_redirects
+	log default {
+		output discard
+	}
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+		max_header_size 16384
+		timeouts {
+			read_header 8s
+			read_body 15s
+			idle 30s
+		}
+	}
+}
+
+http://{$DOMAIN} {
+	respond 403
+}
+
+https://{$DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 98304
+	}
+	reverse_proxy relay:8787
+}

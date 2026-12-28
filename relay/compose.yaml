@@ -1,0 +1,61 @@
+services:
+  relay:
+    build:
+      context: .
+      target: relay
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [private]
+    logging:
+      driver: none
+    environment:
+      HOST: 0.0.0.0
+      PUBLIC_ORIGIN: "https://${DOMAIN:?Set DOMAIN to the relay hostname}"
+      WAKE_HASH: "${WAKE_HASH:-}"
+    volumes:
+      - room_data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          require("node:http").get("http://127.0.0.1:8787/.well-known/agentroom",
+          {headers:{host:new URL(process.env.PUBLIC_ORIGIN).host}},
+          r=>process.exit(r.statusCode===200?0:1)).on("error",()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+  caddy:
+    build:
+      context: .
+      target: gateway
+    depends_on:
+      relay:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, private]
+    environment:
+      DOMAIN: "${DOMAIN:?Set DOMAIN to the relay hostname}"
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  default: {}
+  private:
+    internal: true
+
+volumes:
+  room_data: {}
+  caddy_data: {}
+  caddy_config: {}

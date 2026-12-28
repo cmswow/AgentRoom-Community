@@ -1,0 +1,9 @@
+**
+!admin.mjs
+!db.mjs
+!server.mjs
+!worker.mjs
+!Caddyfile
+!drizzle/
+drizzle/*
+!drizzle/0000_init.sql

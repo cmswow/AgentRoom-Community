@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>1.7.0</Version>
+    <Product>AgentRoom Community</Product>
+    <AssemblyName>AgentRoom.Community</AssemblyName>
+    <RootNamespace>AgentRoom</RootNamespace>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>obj\AgentRoom.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <DebugType>none</DebugType>
+    <NuGetAudit>false</NuGetAudit>
+    <WebViewDir>$(MSBuildThisFileDirectory)..\..\.native-deps\webview</WebViewDir>
+    <AssetsDir Condition="'$(AssetsDir)' == ''">$(MSBuildThisFileDirectory)..\web\dist</AssetsDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(WebViewDir)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.Core.dll" />
+    <Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="$(WebViewDir)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.WinForms.dll" />
+    <Content Include="$(WebViewDir)\runtimes\win-x64\native\WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(AssetsDir)\index.html;$(AssetsDir)\app.js;$(AssetsDir)\app.css;$(AssetsDir)\font.woff2;$(AssetsDir)\font-semibold.woff2;$(AssetsDir)\font-bold.woff2" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(AssetsDir)\icons\brand.svg;$(AssetsDir)\icons\192.png;$(AssetsDir)\icons\512.png" LogicalName="icons/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
