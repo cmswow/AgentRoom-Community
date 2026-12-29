@@ -2,7 +2,11 @@ import type { Agent, Context } from "@/types/chat";
 
 export interface AgentProviderAdapter {
   source: "api" | "demo";
-  stream(context: Context, signal: AbortSignal): AsyncIterable<string>;
+  stream(
+    context: Context,
+    signal: AbortSignal,
+    onTruncated?: () => void,
+  ): AsyncIterable<string>;
 }
 
 export interface ProviderRequest {
@@ -16,6 +20,7 @@ export interface ProviderRequest {
     text?: string;
     links?: string[];
     complete?: boolean;
+    truncated?: boolean;
   };
 }
 

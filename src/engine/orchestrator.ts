@@ -57,6 +57,8 @@ export async function chat(
         }),
       )
     : null;
+  // The store may hand out live rows, so keep the finished answer separately.
+  const previous = original?.status === "done" ? { ...original } : null;
   const input = regenerate ? null : send.parse(raw);
   const roomId = original?.room_id ?? input!.roomId;
   const [rooms, all, keys, config] = await Promise.all([
@@ -98,6 +100,19 @@ export async function chat(
       true,
     );
     if (room.response_mode === "parallel") history.push(question);
+    if (question.reply_to_message_id) {
+      // The first answer saw the quoted message right before the question.
+      const parent = await db.one("messages", {
+        room_id: roomId,
+        id: question.reply_to_message_id,
+        status: "done",
+      });
+      if (parent) {
+        history = history.filter((m) => m.id !== parent.id);
+        const at = history.findIndex((m) => m.id === question.id);
+        history.splice(Math.max(0, at), 0, parent);
+      }
+    }
   } else {
     const { content, replyToMessageId } = input!;
     const { mentionedIds, isAllMention } = parseMentions(content, agents);
@@ -204,6 +219,7 @@ export async function chat(
       });
       const relay = room.response_mode === "sequential";
       let last = room.last_responder_id;
+      let kept = "";
       async function run({ agent: a, adapter }: Destination, i: number) {
         const reply = replies[i];
         if (!adapter) {
@@ -216,7 +232,12 @@ export async function chat(
         try {
           stop.throwIfAborted();
           const context = buildContext(a, agents, history, limit);
-          for await (const delta of adapter.stream(context, stop)) {
+          const chunks = adapter.stream(context, stop, () => {
+            // The answer is usable, so keep it as done and only add a note.
+            error_message =
+              "길이 제한으로 답변이 여기서 끊겼어요. “이어서 써 줘”라고 보내면 계속 받을 수 있어요.";
+          });
+          for await (const delta of chunks) {
             stop.throwIfAborted();
             content += delta;
             event("delta", { messageId: reply.id, delta });
@@ -236,13 +257,17 @@ export async function chat(
         const saved = await db.update(
           "messages",
           { id: reply.id, status: "streaming" },
-          { content, status, error_message },
+          // A failed or stopped regeneration must not destroy the old answer.
+          previous && status !== "done"
+            ? previous
+            : { content, status, error_message },
         );
+        if (previous && status === "error") kept = error_message ?? "";
         if (status === "done") {
           if (relay) history.push(saved);
           last = a.id;
         }
-        event(status === "error" ? "assistant_error" : "assistant_done", {
+        event(saved.status === "error" ? "assistant_error" : "assistant_done", {
           message: saved,
         });
       }
@@ -263,7 +288,9 @@ export async function chat(
           { updated_at: new Date().toISOString(), last_responder_id: last },
         );
         if (failed) throw new Error();
-        event("done", { roomId });
+        if (kept)
+          event("error", { message: "기존 답변을 유지했어요. " + kept });
+        else event("done", { roomId });
       } catch {
         event("error", {
           message: "응답을 저장하지 못했어요. 방을 다시 확인하세요.",

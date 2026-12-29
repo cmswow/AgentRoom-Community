@@ -29,7 +29,16 @@ internal sealed class Host : Form
     private readonly Bridge bridge;
     private readonly string directory;
     private bool closing;
+    private int recoveries;
     internal string Stage = "window";
+
+    internal void BringForward()
+    {
+        if (closing || IsDisposed) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Show();
+        Activate();
+    }
 
     internal Host(string directory, bool testing)
     {
@@ -94,6 +103,21 @@ internal sealed class Host : Form
         {
             e.Handled = true;
             if (e.IsUserInitiated) Follow(e.Uri);
+        };
+        web.ProcessFailed += (_, e) =>
+        {
+            // A dead renderer leaves a blank window. Reload it, but never loop forever.
+            if (closing || e.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.RenderProcessExited
+                or CoreWebView2ProcessFailedKind.BrowserProcessExited)) return;
+            bool reload = e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited && ++recoveries <= 3;
+            BeginInvoke(() =>
+            {
+                if (closing) return;
+                bridge.CancelAll();
+                if (reload) { web.Navigate(Entry); return; }
+                MessageBox.Show(this, "앱 화면이 중단됐어요. AgentRoom을 다시 실행해 주세요.", "AgentRoomCommunity");
+                Close();
+            });
         };
         web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         web.WebResourceRequested += (_, e) =>

@@ -351,6 +351,7 @@ async function handle(request, env, dotIdentity = null) {
     if (action === "clear") {
       check(master, 403);
       await db.batch([sql("DELETE FROM jobs"), sql("DELETE FROM messages")]);
+      await db.purge?.();
       return json({ ok: true });
     }
     check(action === "send");

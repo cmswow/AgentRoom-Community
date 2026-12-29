@@ -98,7 +98,10 @@ try {
                 }
               : {
                   choices: [
-                    { delta: { content: text }, finish_reason: "stop" },
+                    {
+                      delta: { content: text },
+                      finish_reason: window.cutOff ? "length" : "stop",
+                    },
                   ],
                 };
           const frame = "data: " + JSON.stringify(raw) + "\r\n\r\n";
@@ -192,11 +195,19 @@ try {
       false,
     );
     assert.ok(!JSON.parse(result.packets[2].body).generationConfig);
+    assert.equal(await page.getByText("길이 제한으로 답변이").count(), 0);
+    await page.evaluate(() => (window.cutOff = true));
+    await input.fill("@닷 긴 답변 확인");
+    await input.press("Enter");
+    await page.getByText("길이 제한으로 답변이").waitFor();
+    await page.evaluate(() => (window.cutOff = false));
+    assert.equal(await page.locator("[data-status=done]").count(), 5);
+    await shot("truncated-" + device);
     assert.ok(!errors.length, errors.join("\n"));
     console.log(
       "PASS",
       device,
-      "setup URLs, no-key guard, failed key rejected, successful test-save, partial and full calls, secret isolation, no page errors",
+      "setup URLs, no-key guard, failed key rejected, successful test-save, partial and full calls, cut-off notice, secret isolation, no page errors",
     );
     await page.close();
   }

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AppNotices } from "./AppNotices";
 import { AppShell } from "@/components/AppShell";
+import { mentionedHandles } from "@/engine/mentionParser";
 import { Avatar, Brand, Friends } from "@/components/Art";
 import { PairMessages, faces } from "./PairMessages";
 import {
@@ -64,6 +65,10 @@ const errorText = (e: unknown) => {
     return "서버가 접근을 거부했어요. 서버의 접근 권한을 확인해 주세요.";
   if (/429|요청이 많/.test(reason))
     return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
+  if (/^인증 키는 대화로/.test(reason)) return reason;
+  // The relay was reached but refused this message. Do not blame the network.
+  if (/대기 중인 메시지를 확인|입력한 내용을 확인/.test(reason))
+    return "서버가 메시지를 받지 않았어요. AI 연결 상태와 내용을 확인해 주세요. 답장을 기다리는 질문은 AI마다 20개까지예요.";
   if (
     reason === "대화를 다시 동기화하고 있어요." ||
     reason === "잘못된 응답이에요." ||
@@ -452,12 +457,12 @@ function PairRoom() {
   const send = () => {
     const text = draft.trim();
     if (!text || busy || issue || !target) return;
-    const tags = [...text.matchAll(/(?:^|\s)@([\p{L}\p{N}_-]+)/gu)].map(
-      (m) => m[1],
-    );
+    const tags = [...mentionedHandles(text, ["전체", ...agents.map(label)])];
     const named = agents.filter((a) => tags.includes(label(a)));
     if (tags.some((t) => t !== "전체" && !agents.some((a) => label(a) === t))) {
-      notice("멘션은 @닷, @제미니, @뮤즈, @전체 중에 골라 주세요.");
+      notice(
+        "멘션은 @닷, @제미니, @뮤즈, @전체 중에 골라 주세요. 코드의 @는 `백틱`으로 감싸 주세요.",
+      );
       return;
     }
     const targets = tags.includes("전체")

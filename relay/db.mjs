@@ -59,6 +59,14 @@ function adapter(sqlite) {
     batch(queries) {
       return transaction(sqlite, () => queries.map((q) => q.all()));
     },
+    // Deleted rows otherwise stay readable in free pages and the WAL file.
+    purge() {
+      try {
+        sqlite.exec("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+      } catch {
+        // The rows are already deleted. Another process may hold a lock.
+      }
+    },
   };
 }
 
@@ -97,7 +105,7 @@ export function openRoom({
   const sqlite = new DatabaseSync(privateFile(dataDir, initialize));
   try {
     sqlite.exec(
-      "PRAGMA busy_timeout=3000; PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY;",
+      "PRAGMA busy_timeout=3000; PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY;",
     );
     transaction(sqlite, () => {
       const version = sqlite.prepare("PRAGMA user_version").get().user_version;

@@ -180,6 +180,8 @@ try {
               },
             );
         }
+        if (action === "send" && window.refuse)
+          return emit({ error: window.refuse });
         if (action === "send") {
           window.sent = p.targets;
           state.messages.push({
@@ -435,9 +437,29 @@ try {
     assert.equal(await page.evaluate(() => window.copies.length), copyCount);
     assert.equal(await page.evaluate(() => window.invites.length), inviteCount);
     await close.click();
+    // A refusal by a reachable relay must not be reported as a network failure.
+    const message = page.locator(".pr-input textarea");
+    await page.evaluate((mobile) => {
+      window.refuse = mobile
+        ? "요청을 처리할 수 없어요. AI 연결 상태와 입력한 내용을 확인해 주세요."
+        : "연결 또는 대기 중인 메시지를 확인해 주세요.";
+    }, mobile);
+    await message.fill("@닷 가득 찬 대기열");
+    await page.locator(".pr-send").click();
+    await page.getByText(/AI마다 20개까지/).waitFor();
+    assert.equal(await message.inputValue(), "@닷 가득 찬 대기열");
+    await page.evaluate(() => (window.refuse = ""));
+    // An annotation inside a code block is not a mention.
+    await message.fill("@닷아 이 코드 봐줘\n```java\n @Override\n```");
+    await page.locator(".pr-send").click();
+    await page.getByText("닷 답장 대기").first().waitFor();
+    assert.deepEqual(await page.evaluate(() => window.sent), ["dot"]);
+    await page.waitForFunction(
+      () => !document.querySelector(".pr-input textarea").value,
+    );
     await page.locator(".pr-input textarea").fill("@닷 새 글 확인");
     await page.locator(".pr-send").click();
-    await page.getByText("닷 답장 대기").waitFor();
+    await page.getByText("닷 답장 대기").nth(1).waitFor();
     assert.deepEqual(await page.evaluate(() => window.sent), ["dot"]);
     await shot("chat");
     await page.evaluate(() => window.preview());

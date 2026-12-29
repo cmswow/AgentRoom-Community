@@ -97,6 +97,18 @@ describe("mentions", () => {
       parseMentions(text, [...agents, agent("d", "dev-1")]).mentionedIds,
     ).toEqual(["c", "d"]);
   });
+  it("accepts Korean particles without matching longer names", () => {
+    const ids = (text: string) => parseMentions(text, agents).mentionedIds;
+    expect(ids("@닷아 안녕")).toEqual(["a"]);
+    expect(ids("@닷이랑 @제미니한테 물어봐")).toEqual(["a", "b"]);
+    expect(ids("@뮤즈님은 어때?")).toEqual(["c"]);
+    expect(ids("@닷봇 @뮤즈팀 @제미나이")).toEqual([]);
+    expect(parseMentions("@전체에게", agents).isAllMention).toBe(true);
+    // An exact custom handle always wins over a shorter one with a particle.
+    expect(
+      parseMentions("@닷이", [...agents, agent("d", "닷이")]).mentionedIds,
+    ).toEqual(["d"]);
+  });
   it("allows a literal unmatched backtick before an explicit mention", () => {
     expect(
       parseMentions("기호 ` 의 용도를 알려줘 @닷", agents).mentionedIds,

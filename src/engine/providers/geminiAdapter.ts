@@ -45,6 +45,7 @@ export const geminiAdapter: RequestBuilder = (agent, apiKey, context) => {
           (chunk) => (chunk.web?.uri ? [chunk.web.uri] : []),
         ),
         complete: finish === "STOP" || finish === "MAX_TOKENS",
+        truncated: finish === "MAX_TOKENS",
       };
     },
   };

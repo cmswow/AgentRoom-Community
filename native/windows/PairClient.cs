@@ -135,6 +135,7 @@ internal static class PairClient
             throw new AppError(response.StatusCode switch
             {
                 HttpStatusCode.TooManyRequests => "요청이 많아요. 잠시 후 다시 시도해 주세요.",
+                HttpStatusCode.BadRequest => "요청을 처리할 수 없어요. 입력한 내용을 확인해 주세요.",
                 HttpStatusCode.Conflict => "연결 또는 대기 중인 메시지를 확인해 주세요.",
                 HttpStatusCode.Forbidden => "서버에서 접근을 거부했어요. 주소와 권한을 확인해 주세요.",
                 _ => Invalid

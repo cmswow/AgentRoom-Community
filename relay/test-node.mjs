@@ -185,6 +185,19 @@ async function check() {
   assert.ok((await a.call("/owner", phone, state)).phone);
   await a.call("/owner", phone, { action: "verify" }, 403);
   await a.call("/owner", phone, { action: "clear" }, 403);
+  // Clearing must also remove deleted text from free pages and the WAL file.
+  const traces = () =>
+    readdirSync(left).some((file) =>
+      readFileSync(join(left, file)).includes("ERASED-TEXT"),
+    );
+  a.room.DB.prepare(
+    "INSERT INTO messages(id,sender,body,stamp,targets) VALUES('erase','me',?,1,'[]')",
+  )
+    .bind("ERASED-TEXT " + "x".repeat(9000))
+    .run();
+  assert.ok(traces());
+  await own({ action: "clear" });
+  assert.equal(traces(), false);
   command(left, ["admin.mjs", "phone"], 1);
   await a.call("/owner", phone, state);
   await b.call("/owner", phone, state, 401);

@@ -74,6 +74,7 @@ export async function* streamResponse(
   request: ProviderRequest,
   signal: AbortSignal,
   transport: typeof fetch = fetch,
+  onTruncated?: () => void,
 ) {
   try {
     signal.throwIfAborted();
@@ -103,6 +104,7 @@ export async function* streamResponse(
     if (!response.body) throw invalidFrame();
     let hasText = false;
     let complete = false;
+    let truncated = false;
     const links = new Set<string>();
     for await (const frame of frames(response.body, signal)) {
       const payload = frame.data.trim();
@@ -117,8 +119,7 @@ export async function* streamResponse(
         data.error ||
         frame.event === "error" ||
         event === "error" ||
-        event === "response.failed" ||
-        event === "response.incomplete"
+        event === "response.failed"
       ) {
         throw new ProviderError("제공자가 응답을 완료하지 못했어요.");
       }
@@ -132,10 +133,17 @@ export async function* streamResponse(
         if (link && links.size < 20) links.add(link);
       }
       complete ||= Boolean(part.complete);
+      truncated ||= Boolean(part.truncated);
     }
     signal.throwIfAborted();
-    if (!hasText) throw new ProviderError("표시할 텍스트가 없는 응답이에요.");
+    if (!hasText)
+      throw new ProviderError(
+        truncated
+          ? "답변을 시작하기 전에 길이 제한에 걸렸어요. 질문을 나눠 다시 시도해 주세요."
+          : "표시할 텍스트가 없는 응답이에요.",
+      );
     if (!complete) throw new ProviderError("응답을 받는 도중 연결이 끊겼어요.");
+    if (truncated) onTruncated?.();
     if (links.size) yield "\n\n**출처** · " + [...links].join(" · ");
   } catch (error) {
     signal.throwIfAborted();

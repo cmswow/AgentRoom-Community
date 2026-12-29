@@ -11,7 +11,11 @@ const decodeChat: ProviderRequest["decode"] = (_, data) => {
   if (choice?.finish_reason === "content_filter") {
     throw new ProviderError("제공자가 이 답변의 표시를 제한했어요.");
   }
-  return { text: choice?.delta?.content, complete: !!choice?.finish_reason };
+  return {
+    text: choice?.delta?.content,
+    complete: !!choice?.finish_reason,
+    truncated: choice?.finish_reason === "length",
+  };
 };
 
 const decodeResponses: ProviderRequest["decode"] = (event, data) => {
@@ -24,6 +28,13 @@ const decodeResponses: ProviderRequest["decode"] = (event, data) => {
   if (event === "response.output_text.annotation.added") {
     const item = data.annotation as { type?: string; url?: string } | undefined;
     if (item?.type === "url_citation" && item.url) return { links: [item.url] };
+  }
+  if (event === "response.incomplete") {
+    const response = data.response as
+      { incomplete_details?: { reason?: string } } | undefined;
+    if (response?.incomplete_details?.reason !== "max_output_tokens")
+      throw new ProviderError("제공자가 응답을 완료하지 못했어요.");
+    return { complete: true, truncated: true };
   }
   return { complete: event === "response.completed" };
 };

@@ -29,7 +29,7 @@ export function resolveAdapter(
     throw new ProviderError("API 키를 먼저 연결해 주세요.");
   return {
     source: "api",
-    stream(context, signal) {
+    stream(context, signal, onTruncated) {
       // The host chooses the fixed HTTPS endpoint and injects its own key. Never return keys to JavaScript.
       const request = builders[provider](agent, "", context);
       const route =
@@ -45,8 +45,11 @@ export function resolveAdapter(
         body: JSON.stringify(request.body),
         apiKey: override?.apiKey,
       };
-      return streamResponse(request, signal, () =>
-        nativeStream(params, signal),
+      return streamResponse(
+        request,
+        signal,
+        () => nativeStream(params, signal),
+        onTruncated,
       );
     },
   };

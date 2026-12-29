@@ -217,6 +217,9 @@ function Bubble({
         )}
         {m.status === "error" && <p className="danger">{m.error_message}</p>}
         {m.status === "aborted" && <p className="line">생성 중지됨</p>}
+        {m.status === "done" && m.error_message && (
+          <p className="line">{m.error_message}</p>
+        )}
         {m.status !== "streaming" && m.status !== "queued_mcp" && (
           <div className="tools">
             {m.content && (
